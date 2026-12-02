@@ -82,7 +82,6 @@ DASHBOARD_HTML = """
             --text: #fafafa;
             --text-muted: #a1a1aa;
             --text-dim: #71717a;
-            --primary: #18181b;
             --success: #22c55e;
             --success-bg: rgba(34, 197, 94, 0.12);
             --danger: #ef4444;
@@ -101,7 +100,6 @@ DASHBOARD_HTML = """
             --text: #0f172a;
             --text-muted: #475569;
             --text-dim: #94a3b8;
-            --primary: #0f172a;
             --success: #16a34a;
             --success-bg: rgba(22, 163, 74, 0.1);
             --danger: #dc2626;
@@ -246,6 +244,7 @@ DASHBOARD_HTML = """
             color: var(--text);
             cursor: pointer;
             transition: all 0.15s ease;
+            white-space: nowrap;
         }
 
         .btn:hover {
@@ -340,9 +339,29 @@ DASHBOARD_HTML = """
             overflow: hidden;
         }
 
+        /* FIXED 2-ROW HEADER: ZERO SHIFTING ON TAB SWITCH */
         .panel-header {
-            padding: 16px 20px;
+            padding: 18px 20px;
             border-bottom: 1px solid var(--border);
+            display: flex;
+            flex-direction: column;
+            align-items: stretch;
+            gap: 14px;
+        }
+
+        .panel-title-group h2 {
+            font-size: 15.5px;
+            font-weight: 600;
+            letter-spacing: -0.01em;
+        }
+
+        .panel-title-group p {
+            font-size: 12.5px;
+            color: var(--text-muted);
+            margin-top: 2px;
+        }
+
+        .toolbar {
             display: flex;
             align-items: center;
             justify-content: space-between;
@@ -350,19 +369,7 @@ DASHBOARD_HTML = """
             flex-wrap: wrap;
         }
 
-        .panel-title-group h2 {
-            font-size: 15px;
-            font-weight: 600;
-            letter-spacing: -0.01em;
-        }
-
-        .panel-title-group p {
-            font-size: 12px;
-            color: var(--text-muted);
-            margin-top: 2px;
-        }
-
-        .toolbar {
+        .toolbar-right {
             display: flex;
             align-items: center;
             gap: 10px;
@@ -376,6 +383,7 @@ DASHBOARD_HTML = """
             border-radius: 8px;
             padding: 3px;
             gap: 2px;
+            flex-shrink: 0;
         }
 
         .tab-btn {
@@ -384,11 +392,12 @@ DASHBOARD_HTML = """
             color: var(--text-muted);
             font-family: inherit;
             font-size: 12.5px;
-            font-weight: 500;
-            padding: 6px 11px;
+            font-weight: 600;
+            padding: 6px 12px;
             border-radius: 6px;
             cursor: pointer;
-            transition: 0.15s;
+            transition: background 0.15s, color 0.15s;
+            white-space: nowrap;
         }
 
         .tab-btn:hover { color: var(--text); }
@@ -396,13 +405,12 @@ DASHBOARD_HTML = """
         .tab-btn.active {
             background: var(--surface);
             color: var(--text);
-            font-weight: 600;
             box-shadow: 0 1px 3px rgba(0, 0, 0, 0.2);
         }
 
         .search-wrap {
             position: relative;
-            width: 230px;
+            width: 240px;
         }
 
         .search-input {
@@ -499,7 +507,6 @@ DASHBOARD_HTML = """
             font-size: 13.5px;
         }
 
-        /* Non-blocking Toast Banner */
         #toast {
             position: fixed;
             bottom: 24px;
@@ -524,7 +531,7 @@ DASHBOARD_HTML = """
 
         @media (max-width: 600px) {
             .kpi-grid { grid-template-columns: 1fr; }
-            .search-wrap { width: 100%; }
+            .toolbar-right, .search-wrap { width: 100%; }
             .topbar-inner, .main { padding-left: 16px; padding-right: 16px; }
         }
     </style>
@@ -534,7 +541,6 @@ DASHBOARD_HTML = """
         <div class="topbar-inner">
             <div class="brand">
                 <div class="brand-mark">
-                    <!-- Custom Cyber Vault Shield Icon -->
                     <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                         <path d="M12 2L4 5.5v6.5c0 5.3 3.4 10.1 8 11.8 4.6-1.7 8-6.5 8-11.8V5.5L12 2z"/>
                         <circle cx="12" cy="11.5" r="2.5" stroke="#fafafa"/>
@@ -590,23 +596,24 @@ DASHBOARD_HTML = """
         <section class="panel">
             <div class="panel-header">
                 <div class="panel-title-group">
-                    <h2 id="tableHeading">🔓 Unlock History</h2>
-                    <p id="tableSub">Showing who unlocked the safe and by which method (IST)</p>
+                    <h2 id="tableHeading">📋 Access Activity</h2>
+                    <p id="tableSub">Showing all unlocks and denied attempts together (IST)</p>
                 </div>
 
                 <div class="toolbar">
                     <div class="filter-tabs" role="tablist">
-                        <button class="tab-btn active" data-tab="GRANTED" onclick="setFilter('GRANTED', this)">🔓 Unlocks</button>
+                        <button class="tab-btn active" data-tab="MAIN" onclick="setFilter('MAIN', this)">📋 All</button>
+                        <button class="tab-btn" data-tab="GRANTED" onclick="setFilter('GRANTED', this)">🔓 Unlocks</button>
+                        <button class="tab-btn" data-tab="DENIED" onclick="setFilter('DENIED', this)">🚨 Denied</button>
                         <button class="tab-btn" data-tab="LOCKED" onclick="setFilter('LOCKED', this)">🔒 Locks</button>
-                        <button class="tab-btn" data-tab="DENIED" onclick="setFilter('DENIED', this)">🚨 Alerts</button>
-                        <button class="tab-btn" data-tab="ALL" onclick="setFilter('ALL', this)">📋 All</button>
                     </div>
 
-                    <div class="search-wrap">
-                        <input type="text" id="searchInput" class="search-input" placeholder="🔍 Search user, date, method..." onkeyup="filterTable()">
+                    <div class="toolbar-right">
+                        <div class="search-wrap">
+                            <input type="text" id="searchInput" class="search-input" placeholder="🔍 Search user, date, method..." onkeyup="filterTable()">
+                        </div>
+                        <button class="btn" onclick="exportCSV()">📥 Export CSV</button>
                     </div>
-
-                    <button class="btn" onclick="exportCSV()">📥 Export CSV</button>
                 </div>
             </div>
 
@@ -666,7 +673,7 @@ DASHBOARD_HTML = """
     <div id="toast"></div>
 
     <script>
-        let activeFilter = sessionStorage.getItem('smartSafeTab') || 'GRANTED';
+        let activeFilter = sessionStorage.getItem('smartSafeTab_v2') || 'MAIN';
         let myChart;
         let recognition = null;
         let isListening = false;
@@ -674,10 +681,10 @@ DASHBOARD_HTML = """
         let deviceIsOnline = {{ 'true' if device_online else 'false' }};
 
         const tabMeta = {
-            'GRANTED': ['🔓 Unlock History', 'Showing who unlocked the safe and by which method (IST)'],
-            'LOCKED':  ['🔒 Lock History', 'Showing when the safe was locked and by which method (IST)'],
-            'DENIED':  ['🚨 Security Alerts', 'Unauthorized access attempts and lockout triggers (IST)'],
-            'ALL':     ['📋 Complete Audit Log', 'All lock, unlock, and security events combined (IST)']
+            'MAIN':    ['📋 Access Activity', 'Showing all unlocks and denied attempts together (IST)'],
+            'GRANTED': ['🔓 Unlock History', 'Showing verified unlocks and entry methods (IST)'],
+            'DENIED':  ['🚨 Denied & Breach Alerts', 'Unauthorized attempts and lockout triggers (IST)'],
+            'LOCKED':  ['🔒 Lock History', 'Showing when the safe was locked and by which method (IST)']
         };
 
         function showToast(msg, duration = 3500) {
@@ -707,7 +714,6 @@ DASHBOARD_HTML = """
 
         if (localStorage.getItem('theme') === 'light') toggleTheme();
 
-        // KPI Stats always reflect ALL logs so switching tabs doesn't wipe counts
         function computeGlobalStats() {
             const rows = document.querySelectorAll("#logTable tbody tr[data-category]");
             let total = 0, granted = 0, denied = 0;
@@ -775,7 +781,7 @@ DASHBOARD_HTML = """
 
         function setFilter(category, btn) {
             activeFilter = category;
-            sessionStorage.setItem('smartSafeTab', category);
+            sessionStorage.setItem('smartSafeTab_v2', category);
             document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
             if (btn) btn.classList.add('active');
             document.getElementById('tableHeading').innerText = tabMeta[category][0];
@@ -791,7 +797,9 @@ DASHBOARD_HTML = """
             rows.forEach(row => {
                 const cat = row.getAttribute("data-category");
                 const txt = (row.textContent || row.innerText).toUpperCase();
-                const matchesCat = (activeFilter === 'ALL' || cat === activeFilter);
+                const matchesCat = (activeFilter === 'MAIN')
+                    ? (cat === 'GRANTED' || cat === 'DENIED')
+                    : (cat === activeFilter);
                 const matchesTxt = txt.indexOf(filter) > -1;
                 const show = matchesCat && matchesTxt;
                 row.style.display = show ? "" : "none";
@@ -801,7 +809,6 @@ DASHBOARD_HTML = """
             document.getElementById('emptyRow').style.display = visibleCount === 0 ? "" : "none";
         }
 
-        // Live Hardware Online/Offline Polling (every 5 sec)
         function pollDeviceStatus() {
             fetch('/device_status')
                 .then(r => r.json())
@@ -816,7 +823,6 @@ DASHBOARD_HTML = """
                 .catch(() => {});
         }
 
-        // Remote Unlock (skipConfirm = true for Voice AI so NO popup loop)
         function remoteUnlock(fromVoice = false) {
             if (!fromVoice) {
                 const msg = deviceIsOnline
@@ -840,7 +846,6 @@ DASHBOARD_HTML = """
                 .catch(() => showToast("❌ Failed to reach server."));
         }
 
-        // Clean Voice AI (Zero alert/confirm loop)
         function stopVoiceUI() {
             isListening = false;
             const btn = document.getElementById('voiceBtn');
@@ -935,7 +940,7 @@ DASHBOARD_HTML = """
             } catch (e) { console.error("Chart load failed", e); }
 
             computeGlobalStats();
-            const initialBtn = document.querySelector(`.tab-btn[data-tab="${activeFilter}"]`) || document.querySelector('.tab-btn[data-tab="GRANTED"]');
+            const initialBtn = document.querySelector(`.tab-btn[data-tab="${activeFilter}"]`) || document.querySelector('.tab-btn[data-tab="MAIN"]');
             setFilter(activeFilter, initialBtn);
 
             setInterval(pollDeviceStatus, 5000);
