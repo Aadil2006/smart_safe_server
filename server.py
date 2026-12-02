@@ -19,6 +19,7 @@ WEB_PASS = "12345"
 # 2. MONGODB DATABASE SETUP
 # ==========================================
 MONGO_URI = "mongodb+srv://aadilarora36_db_user:Aadil12345@cluster0.4i4g8sr.mongodb.net/?appName=Cluster0"
+last_heartbeat_db_write = datetime.min
 
 try:
     client = MongoClient(MONGO_URI, serverSelectionTimeoutMS=5000)
@@ -33,8 +34,31 @@ try:
 except Exception as e:
     print("Database Connection Error:", e)
 
+def record_heartbeat(force=False):
+    global last_heartbeat_db_write
+    now = datetime.now()
+    if force or (now - last_heartbeat_db_write).total_seconds() >= 4:
+        last_heartbeat_db_write = now
+        try:
+            settings_collection.update_one(
+                {"type": "heartbeat"},
+                {"$set": {"last_seen": now}},
+                upsert=True
+            )
+        except:
+            pass
+
+def is_device_online():
+    try:
+        doc = settings_collection.find_one({"type": "heartbeat"})
+        if doc and isinstance(doc.get("last_seen"), datetime):
+            return (datetime.now() - doc["last_seen"]).total_seconds() <= 15
+    except:
+        pass
+    return False
+
 # ==========================================
-# 3. ENTERPRISE ACCESS CONSOLE (HTML)
+# 3. SMART SAFE ACCESS CONSOLE (HTML)
 # ==========================================
 DASHBOARD_HTML = """
 <!DOCTYPE html>
@@ -43,6 +67,7 @@ DASHBOARD_HTML = """
     <meta charset="UTF-8">
     <title>SmartSafe — Access Control Console</title>
     <meta name="viewport" content="width=device-width, initial-scale=1">
+    <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%2309090b'/%3E%3Cpath d='M32 10L14 18v14c0 12.2 7.7 23.4 18 27 10.3-3.6 18-14.8 18-27V18L32 10z' fill='none' stroke='%2322c55e' stroke-width='4' stroke-linejoin='round'/%3E%3Ccircle cx='32' cy='31' r='6' fill='none' stroke='%23fafafa' stroke-width='3.5'/%3E%3Cpath d='M32 37v6' stroke='%23fafafa' stroke-width='3.5' stroke-linecap='round'/%3E%3C/svg%3E">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
@@ -57,14 +82,13 @@ DASHBOARD_HTML = """
             --text: #fafafa;
             --text-muted: #a1a1aa;
             --text-dim: #71717a;
-            --primary: #fafafa;
-            --primary-text: #09090b;
+            --primary: #18181b;
             --success: #22c55e;
-            --success-bg: rgba(34, 197, 94, 0.1);
+            --success-bg: rgba(34, 197, 94, 0.12);
             --danger: #ef4444;
-            --danger-bg: rgba(239, 68, 68, 0.1);
+            --danger-bg: rgba(239, 68, 68, 0.12);
             --warn: #f59e0b;
-            --warn-bg: rgba(245, 158, 11, 0.1);
+            --warn-bg: rgba(245, 158, 11, 0.12);
             --row-hover: rgba(255, 255, 255, 0.025);
         }
 
@@ -78,7 +102,6 @@ DASHBOARD_HTML = """
             --text-muted: #475569;
             --text-dim: #94a3b8;
             --primary: #0f172a;
-            --primary-text: #ffffff;
             --success: #16a34a;
             --success-bg: rgba(22, 163, 74, 0.1);
             --danger: #dc2626;
@@ -126,19 +149,26 @@ DASHBOARD_HTML = """
         }
 
         .brand-mark {
-            width: 34px;
-            height: 34px;
-            border-radius: 8px;
-            background: var(--primary);
-            color: var(--primary-text);
+            width: 38px;
+            height: 38px;
+            border-radius: 10px;
+            background: linear-gradient(135deg, #18181b 0%, #27272a 100%);
+            border: 1px solid var(--border-strong);
+            color: #22c55e;
             display: flex;
             align-items: center;
             justify-content: center;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.25);
+        }
+
+        body.light-mode .brand-mark {
+            background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%);
+            border-color: #334155;
         }
 
         .brand-title {
-            font-size: 15px;
-            font-weight: 600;
+            font-size: 15.5px;
+            font-weight: 700;
             letter-spacing: -0.02em;
         }
 
@@ -157,29 +187,55 @@ DASHBOARD_HTML = """
         .status-pill {
             display: inline-flex;
             align-items: center;
-            gap: 7px;
-            padding: 6px 11px;
+            gap: 8px;
+            padding: 6px 12px;
             border-radius: 999px;
             background: var(--surface-2);
             border: 1px solid var(--border);
-            font-size: 12px;
-            font-weight: 500;
-            color: var(--text-muted);
+            font-size: 12.5px;
+            font-weight: 600;
+            color: var(--text);
+            transition: all 0.2s ease;
         }
 
         .status-dot {
-            width: 7px;
-            height: 7px;
+            width: 8px;
+            height: 8px;
             border-radius: 50%;
+            background: var(--danger);
+        }
+
+        .status-pill.online {
+            border-color: rgba(34, 197, 94, 0.35);
+            color: var(--success);
+        }
+
+        .status-pill.online .status-dot {
             background: var(--success);
             box-shadow: 0 0 0 3px var(--success-bg);
+            animation: pulseDot 2s infinite;
+        }
+
+        .status-pill.offline {
+            border-color: rgba(239, 68, 68, 0.35);
+            color: var(--danger);
+        }
+
+        .status-pill.offline .status-dot {
+            background: var(--danger);
+            box-shadow: 0 0 0 3px var(--danger-bg);
+        }
+
+        @keyframes pulseDot {
+            0%, 100% { opacity: 1; transform: scale(1); }
+            50% { opacity: 0.55; transform: scale(0.85); }
         }
 
         .btn {
             display: inline-flex;
             align-items: center;
             justify-content: center;
-            gap: 7px;
+            gap: 6px;
             padding: 8px 14px;
             font-size: 13px;
             font-weight: 500;
@@ -208,16 +264,16 @@ DASHBOARD_HTML = """
             border-color: #dc2626;
         }
 
-        .btn-icon {
-            padding: 8px;
-            width: 34px;
-            height: 34px;
+        .btn-voice-active {
+            border-color: var(--danger);
+            background: var(--danger-bg);
+            color: var(--danger);
         }
 
         .main {
             max-width: 1120px;
             margin: 0 auto;
-            padding: 28px 24px 48px;
+            padding: 28px 24px 56px;
         }
 
         .overview-grid {
@@ -242,7 +298,7 @@ DASHBOARD_HTML = """
 
         .kpi-label {
             font-size: 12px;
-            font-weight: 500;
+            font-weight: 600;
             color: var(--text-muted);
             text-transform: uppercase;
             letter-spacing: 0.04em;
@@ -319,6 +375,7 @@ DASHBOARD_HTML = """
             border: 1px solid var(--border);
             border-radius: 8px;
             padding: 3px;
+            gap: 2px;
         }
 
         .tab-btn {
@@ -326,37 +383,31 @@ DASHBOARD_HTML = """
             background: transparent;
             color: var(--text-muted);
             font-family: inherit;
-            font-size: 12px;
+            font-size: 12.5px;
             font-weight: 500;
-            padding: 5px 11px;
+            padding: 6px 11px;
             border-radius: 6px;
             cursor: pointer;
             transition: 0.15s;
         }
 
+        .tab-btn:hover { color: var(--text); }
+
         .tab-btn.active {
             background: var(--surface);
             color: var(--text);
-            box-shadow: 0 1px 2px rgba(0, 0, 0, 0.2);
+            font-weight: 600;
+            box-shadow: 0 1px 3px rgba(0, 0, 0, 0.2);
         }
 
         .search-wrap {
             position: relative;
-            width: 240px;
-        }
-
-        .search-wrap svg {
-            position: absolute;
-            left: 11px;
-            top: 50%;
-            transform: translateY(-50%);
-            color: var(--text-dim);
-            pointer-events: none;
+            width: 230px;
         }
 
         .search-input {
             width: 100%;
-            padding: 7px 12px 7px 34px;
+            padding: 7px 12px;
             font-size: 13px;
             font-family: inherit;
             border-radius: 8px;
@@ -372,14 +423,9 @@ DASHBOARD_HTML = """
             background: var(--surface);
         }
 
-        .table-scroll {
-            overflow-x: auto;
-        }
+        .table-scroll { overflow-x: auto; }
 
-        table {
-            width: 100%;
-            border-collapse: collapse;
-        }
+        table { width: 100%; border-collapse: collapse; }
 
         th {
             text-align: left;
@@ -413,18 +459,22 @@ DASHBOARD_HTML = """
         .actor-cell {
             display: flex;
             align-items: center;
-            gap: 10px;
+            gap: 8px;
             font-weight: 500;
         }
 
         .actor-tag {
-            font-size: 11px;
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            font-size: 12px;
             font-weight: 500;
             color: var(--text-muted);
             background: var(--surface-2);
             border: 1px solid var(--border);
-            padding: 2px 7px;
-            border-radius: 5px;
+            padding: 3px 9px;
+            border-radius: 6px;
+            white-space: nowrap;
         }
 
         .badge {
@@ -434,37 +484,37 @@ DASHBOARD_HTML = """
             padding: 4px 10px;
             border-radius: 999px;
             font-size: 12px;
-            font-weight: 500;
+            font-weight: 600;
             white-space: nowrap;
-        }
-
-        .badge::before {
-            content: "";
-            width: 6px;
-            height: 6px;
-            border-radius: 50%;
-            background: currentColor;
         }
 
         .badge.granted { background: var(--success-bg); color: var(--success); }
         .badge.denied { background: var(--danger-bg); color: var(--danger); }
         .badge.locked { background: var(--warn-bg); color: var(--warn); }
 
-        #listeningIndicator {
-            display: none;
-            font-size: 12px;
-            font-weight: 500;
-            color: var(--danger);
-            padding: 4px 10px;
-            border-radius: 6px;
-            background: var(--danger-bg);
-        }
-
         .empty-state {
             text-align: center;
             padding: 44px 20px;
             color: var(--text-dim);
-            font-size: 13px;
+            font-size: 13.5px;
+        }
+
+        /* Non-blocking Toast Banner */
+        #toast {
+            position: fixed;
+            bottom: 24px;
+            right: 24px;
+            background: var(--surface);
+            color: var(--text);
+            border: 1px solid var(--border-strong);
+            padding: 12px 18px;
+            border-radius: 10px;
+            font-size: 13.5px;
+            font-weight: 500;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.35);
+            display: none;
+            z-index: 100;
+            max-width: 360px;
         }
 
         @media (max-width: 860px) {
@@ -484,7 +534,12 @@ DASHBOARD_HTML = """
         <div class="topbar-inner">
             <div class="brand">
                 <div class="brand-mark">
-                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+                    <!-- Custom Cyber Vault Shield Icon -->
+                    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M12 2L4 5.5v6.5c0 5.3 3.4 10.1 8 11.8 4.6-1.7 8-6.5 8-11.8V5.5L12 2z"/>
+                        <circle cx="12" cy="11.5" r="2.5" stroke="#fafafa"/>
+                        <path d="M12 14v2.5" stroke="#fafafa"/>
+                    </svg>
                 </div>
                 <div>
                     <div class="brand-title">SmartSafe Console</div>
@@ -493,19 +548,13 @@ DASHBOARD_HTML = """
             </div>
 
             <div class="topbar-actions">
-                <div class="status-pill"><span class="status-dot"></span>Server Live</div>
-                <span id="listeningIndicator">Listening...</span>
-                <button class="btn" onclick="startVoiceCommand()" title="Voice Command">
-                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 1a3 3 0 0 0-3 3v8a3 3 0 0 0 6 0V4a3 3 0 0 0-3-3z"/><path d="M19 10v2a7 7 0 0 1-14 0v-2"/><line x1="12" y1="19" x2="12" y2="23"/><line x1="8" y1="23" x2="16" y2="23"/></svg>
-                    Voice
-                </button>
-                <button class="btn btn-primary" onclick="remoteUnlock()">
-                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 9.9-1"/></svg>
-                    Remote Unlock
-                </button>
-                <button id="themeBtn" class="btn btn-icon" onclick="toggleTheme()" title="Toggle Theme">
-                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>
-                </button>
+                <div id="deviceStatusPill" class="status-pill {{ 'online' if device_online else 'offline' }}">
+                    <span class="status-dot"></span>
+                    <span id="deviceStatusText">{{ 'Safe Online' if device_online else 'Safe Offline' }}</span>
+                </div>
+                <button id="voiceBtn" class="btn" onclick="toggleVoiceCommand()" title="Say 'Unlock' or 'Open'">🎤 Voice AI</button>
+                <button class="btn btn-primary" onclick="remoteUnlock(false)">🔓 Remote Unlock</button>
+                <button id="themeBtn" class="btn" onclick="toggleTheme()" title="Toggle Theme">☀️ Light</button>
             </div>
         </div>
     </header>
@@ -514,24 +563,24 @@ DASHBOARD_HTML = """
         <section class="overview-grid">
             <div class="kpi-grid">
                 <div class="card">
-                    <div class="kpi-label">Total Events</div>
+                    <div class="kpi-label">📊 Total Events</div>
                     <div class="kpi-value" id="totalLogs">0</div>
                     <div class="kpi-sub">Latest 100 audit records</div>
                 </div>
                 <div class="card">
-                    <div class="kpi-label">Access Granted</div>
+                    <div class="kpi-label">✅ Access Granted</div>
                     <div class="kpi-value ok" id="totalGranted">0</div>
                     <div class="kpi-sub">Verified unlocks</div>
                 </div>
                 <div class="card">
-                    <div class="kpi-label">Breach Alerts</div>
+                    <div class="kpi-label">🚨 Breach Alerts</div>
                     <div class="kpi-value err" id="totalDenied">0</div>
                     <div class="kpi-sub">Denied &amp; lockout events</div>
                 </div>
             </div>
 
             <div class="card chart-card">
-                <div class="kpi-label" style="margin-bottom: 8px;">Access Ratio</div>
+                <div class="kpi-label" style="margin-bottom: 8px;">📈 Access Ratio</div>
                 <div class="chart-wrap">
                     <canvas id="securityChart"></canvas>
                 </div>
@@ -541,27 +590,23 @@ DASHBOARD_HTML = """
         <section class="panel">
             <div class="panel-header">
                 <div class="panel-title-group">
-                    <h2>Access Audit Log</h2>
-                    <p>Real-time lock, unlock, and intrusion records (IST)</p>
+                    <h2 id="tableHeading">🔓 Unlock History</h2>
+                    <p id="tableSub">Showing who unlocked the safe and by which method (IST)</p>
                 </div>
 
                 <div class="toolbar">
                     <div class="filter-tabs" role="tablist">
-                        <button class="tab-btn active" onclick="setFilter('ALL', this)">All</button>
-                        <button class="tab-btn" onclick="setFilter('GRANTED', this)">Granted</button>
-                        <button class="tab-btn" onclick="setFilter('DENIED', this)">Alerts</button>
-                        <button class="tab-btn" onclick="setFilter('LOCKED', this)">Locked</button>
+                        <button class="tab-btn active" data-tab="GRANTED" onclick="setFilter('GRANTED', this)">🔓 Unlocks</button>
+                        <button class="tab-btn" data-tab="LOCKED" onclick="setFilter('LOCKED', this)">🔒 Locks</button>
+                        <button class="tab-btn" data-tab="DENIED" onclick="setFilter('DENIED', this)">🚨 Alerts</button>
+                        <button class="tab-btn" data-tab="ALL" onclick="setFilter('ALL', this)">📋 All</button>
                     </div>
 
                     <div class="search-wrap">
-                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
-                        <input type="text" id="searchInput" class="search-input" placeholder="Search identity, date..." onkeyup="filterTable()">
+                        <input type="text" id="searchInput" class="search-input" placeholder="🔍 Search user, date, method..." onkeyup="filterTable()">
                     </div>
 
-                    <button class="btn" onclick="exportCSV()">
-                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
-                        Export CSV
-                    </button>
+                    <button class="btn" onclick="exportCSV()">📥 Export CSV</button>
                 </div>
             </div>
 
@@ -585,41 +630,70 @@ DASHBOARD_HTML = """
                             <td class="mono">{{ log.time_str }}</td>
                             <td>
                                 <div class="actor-cell">
+                                    {% if 'Aadil' in log.rfid_tag %}<span>🧑‍💻</span>
+                                    {% elif 'Family' in log.rfid_tag %}<span>👨‍👩‍👦</span>
+                                    {% elif 'Web' in log.rfid_tag %}<span>🌐</span>
+                                    {% elif 'Blynk' in log.rfid_tag or 'App' in log.rfid_tag %}<span>📱</span>
+                                    {% elif 'PIN' in log.rfid_tag or 'Keypad' in log.rfid_tag %}<span>🔢</span>
+                                    {% elif 'SYSTEM' in log.rfid_tag %}<span>⚙️</span>
+                                    {% else %}<span>⚠️</span>{% endif %}
                                     <span>{{ log.rfid_tag }}</span>
                                 </div>
                             </td>
                             <td>
-                                {% if 'PIN' in log.rfid_tag %}<span class="actor-tag">Keypad</span>
-                                {% elif 'App' in log.rfid_tag %}<span class="actor-tag">Remote</span>
-                                {% elif 'SYSTEM' in log.rfid_tag %}<span class="actor-tag">System</span>
-                                {% else %}<span class="actor-tag">RFID</span>{% endif %}
+                                {% if 'Web' in log.rfid_tag %}<span class="actor-tag">🌐 Web Portal</span>
+                                {% elif 'Blynk' in log.rfid_tag or 'App' in log.rfid_tag %}<span class="actor-tag">📱 Blynk App</span>
+                                {% elif 'PIN' in log.rfid_tag or 'Keypad' in log.rfid_tag %}<span class="actor-tag">🔢 Keypad</span>
+                                {% elif 'SYSTEM' in log.rfid_tag %}<span class="actor-tag">⚙️ System</span>
+                                {% else %}<span class="actor-tag">💳 RFID Card</span>{% endif %}
                             </td>
                             <td>
-                                {% if cat == 'GRANTED' %}<span class="badge granted">{{ log.status }}</span>
-                                {% elif cat == 'DENIED' %}<span class="badge denied">{{ log.status }}</span>
-                                {% else %}<span class="badge locked">{{ log.status }}</span>{% endif %}
+                                {% if cat == 'GRANTED' %}<span class="badge granted">✅ {{ log.status }}</span>
+                                {% elif cat == 'DENIED' %}<span class="badge denied">🚨 {{ log.status }}</span>
+                                {% else %}<span class="badge locked">🔒 {{ log.status }}</span>{% endif %}
                             </td>
                         </tr>
-                        {% else %}
-                        <tr><td colspan="4" id="noRecords" class="empty-state">No access records logged yet.</td></tr>
                         {% endfor %}
+                        <tr id="emptyRow" style="display:none;">
+                            <td colspan="4" class="empty-state">No records found in this view.</td>
+                        </tr>
                     </tbody>
                 </table>
             </div>
         </section>
     </main>
 
-    <script>
-        let activeFilter = 'ALL';
-        let myChart;
+    <div id="toast"></div>
 
-        const sunIcon = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>';
-        const moonIcon = '<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>';
+    <script>
+        let activeFilter = sessionStorage.getItem('smartSafeTab') || 'GRANTED';
+        let myChart;
+        let recognition = null;
+        let isListening = false;
+        let toastTimer = null;
+        let deviceIsOnline = {{ 'true' if device_online else 'false' }};
+
+        const tabMeta = {
+            'GRANTED': ['🔓 Unlock History', 'Showing who unlocked the safe and by which method (IST)'],
+            'LOCKED':  ['🔒 Lock History', 'Showing when the safe was locked and by which method (IST)'],
+            'DENIED':  ['🚨 Security Alerts', 'Unauthorized access attempts and lockout triggers (IST)'],
+            'ALL':     ['📋 Complete Audit Log', 'All lock, unlock, and security events combined (IST)']
+        };
+
+        function showToast(msg, duration = 3500) {
+            const el = document.getElementById('toast');
+            el.innerText = msg;
+            el.style.display = 'block';
+            clearTimeout(toastTimer);
+            if (duration > 0) {
+                toastTimer = setTimeout(() => { el.style.display = 'none'; }, duration);
+            }
+        }
 
         function toggleTheme() {
             document.body.classList.toggle('light-mode');
             const isLight = document.body.classList.contains('light-mode');
-            document.getElementById('themeBtn').innerHTML = isLight ? moonIcon : sunIcon;
+            document.getElementById('themeBtn').innerText = isLight ? '🌙 Dark' : '☀️ Light';
             localStorage.setItem('theme', isLight ? 'light' : 'dark');
             updateChartTheme();
         }
@@ -633,25 +707,22 @@ DASHBOARD_HTML = """
 
         if (localStorage.getItem('theme') === 'light') toggleTheme();
 
-        function updateStats() {
-            try {
-                const rows = document.querySelectorAll("#logTable tbody tr");
-                let total = 0, granted = 0, denied = 0;
+        // KPI Stats always reflect ALL logs so switching tabs doesn't wipe counts
+        function computeGlobalStats() {
+            const rows = document.querySelectorAll("#logTable tbody tr[data-category]");
+            let total = 0, granted = 0, denied = 0;
 
-                rows.forEach(row => {
-                    if (row.style.display !== "none" && !row.querySelector("#noRecords")) {
-                        total++;
-                        const cat = row.getAttribute("data-category");
-                        if (cat === "GRANTED") granted++;
-                        if (cat === "DENIED") denied++;
-                    }
-                });
+            rows.forEach(row => {
+                total++;
+                const cat = row.getAttribute("data-category");
+                if (cat === "GRANTED") granted++;
+                if (cat === "DENIED") denied++;
+            });
 
-                document.getElementById("totalLogs").innerText = total;
-                document.getElementById("totalGranted").innerText = granted;
-                document.getElementById("totalDenied").innerText = denied;
-                updateChartData(granted, denied);
-            } catch (e) { console.error("Stats Error:", e); }
+            document.getElementById("totalLogs").innerText = total;
+            document.getElementById("totalGranted").innerText = granted;
+            document.getElementById("totalDenied").innerText = denied;
+            updateChartData(granted, denied);
         }
 
         function initChart() {
@@ -702,81 +773,136 @@ DASHBOARD_HTML = """
             myChart.update();
         }
 
-        window.onload = function () {
-            updateStats();
-            try {
-                if (typeof Chart !== 'undefined') {
-                    initChart();
-                    updateStats();
-                    updateChartTheme();
-                }
-            } catch (e) { console.error("Chart load failed", e); }
-        };
-
         function setFilter(category, btn) {
             activeFilter = category;
+            sessionStorage.setItem('smartSafeTab', category);
             document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
-            btn.classList.add('active');
+            if (btn) btn.classList.add('active');
+            document.getElementById('tableHeading').innerText = tabMeta[category][0];
+            document.getElementById('tableSub').innerText = tabMeta[category][1];
             filterTable();
         }
 
         function filterTable() {
             const filter = document.getElementById("searchInput").value.toUpperCase();
-            const rows = document.querySelectorAll("#logTable tbody tr");
+            const rows = document.querySelectorAll("#logTable tbody tr[data-category]");
+            let visibleCount = 0;
+
             rows.forEach(row => {
-                if (row.querySelector("#noRecords")) return;
                 const cat = row.getAttribute("data-category");
                 const txt = (row.textContent || row.innerText).toUpperCase();
                 const matchesCat = (activeFilter === 'ALL' || cat === activeFilter);
                 const matchesTxt = txt.indexOf(filter) > -1;
-                row.style.display = (matchesCat && matchesTxt) ? "" : "none";
+                const show = matchesCat && matchesTxt;
+                row.style.display = show ? "" : "none";
+                if (show) visibleCount++;
             });
-            updateStats();
+
+            document.getElementById('emptyRow').style.display = visibleCount === 0 ? "" : "none";
         }
 
-        function remoteUnlock() {
-            if (confirm("Confirm remote unlock? This will immediately open the safe lock.")) {
-                const speech = new SpeechSynthesisUtterance("Command received. Unlocking safe.");
-                window.speechSynthesis.speak(speech);
+        // Live Hardware Online/Offline Polling (every 5 sec)
+        function pollDeviceStatus() {
+            fetch('/device_status')
+                .then(r => r.json())
+                .then(data => {
+                    deviceIsOnline = !!data.online;
+                    const pill = document.getElementById('deviceStatusPill');
+                    const txt = document.getElementById('deviceStatusText');
+                    pill.classList.toggle('online', deviceIsOnline);
+                    pill.classList.toggle('offline', !deviceIsOnline);
+                    txt.innerText = deviceIsOnline ? 'Safe Online' : 'Safe Offline';
+                })
+                .catch(() => {});
+        }
 
-                fetch('/web_unlock', { method: 'POST' })
-                    .then(response => response.json())
-                    .then(() => { setTimeout(() => location.reload(), 2000); });
+        // Remote Unlock (skipConfirm = true for Voice AI so NO popup loop)
+        function remoteUnlock(fromVoice = false) {
+            if (!fromVoice) {
+                const msg = deviceIsOnline
+                    ? "🔓 Confirm Remote Unlock? Safe will open immediately."
+                    : "⚠️ Safe appears OFFLINE right now. Still send unlock command?";
+                if (!confirm(msg)) return;
             }
+
+            showToast(deviceIsOnline
+                ? "🔓 Unlock command sent to SmartSafe..."
+                : "⚠️ Safe is offline — command queued on server.", 3000);
+
+            try {
+                window.speechSynthesis.cancel();
+                window.speechSynthesis.speak(new SpeechSynthesisUtterance("Unlocking safe."));
+            } catch (e) {}
+
+            fetch('/web_unlock', { method: 'POST' })
+                .then(response => response.json())
+                .then(() => { setTimeout(() => location.reload(), 2500); })
+                .catch(() => showToast("❌ Failed to reach server."));
         }
 
-        function startVoiceCommand() {
-            if (!('webkitSpeechRecognition' in window)) {
-                alert("Voice recognition requires Google Chrome.");
+        // Clean Voice AI (Zero alert/confirm loop)
+        function stopVoiceUI() {
+            isListening = false;
+            const btn = document.getElementById('voiceBtn');
+            btn.classList.remove('btn-voice-active');
+            btn.innerText = '🎤 Voice AI';
+        }
+
+        function toggleVoiceCommand() {
+            const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+            if (!SpeechRec) {
+                showToast("❌ Voice AI sirf Google Chrome / Edge mein chalta hai.");
                 return;
             }
 
-            const recognition = new webkitSpeechRecognition();
-            recognition.lang = "en-US";
+            if (isListening && recognition) {
+                recognition.stop();
+                stopVoiceUI();
+                showToast("🎤 Voice AI stopped.");
+                return;
+            }
+
+            window.speechSynthesis.cancel();
+            recognition = new SpeechRec();
+            recognition.lang = "en-IN";
+            recognition.continuous = false;
             recognition.interimResults = false;
             recognition.maxAlternatives = 1;
 
-            const indicator = document.getElementById('listeningIndicator');
-
             recognition.onstart = function () {
-                if (indicator) indicator.style.display = "inline-block";
-                window.speechSynthesis.speak(new SpeechSynthesisUtterance("Waiting for command."));
+                isListening = true;
+                const btn = document.getElementById('voiceBtn');
+                btn.classList.add('btn-voice-active');
+                btn.innerText = '🔴 Listening...';
+                showToast("🎤 Speak now: say 'Unlock', 'Open', or 'Kholo'", 0);
             };
 
             recognition.onresult = function (event) {
-                const command = event.results[0][0].transcript.toLowerCase();
-                if (indicator) indicator.style.display = "none";
+                const command = event.results[0][0].transcript.toLowerCase().trim();
+                recognition.stop();
+                stopVoiceUI();
 
-                if (command.includes("unlock") || command.includes("open")) {
-                    remoteUnlock();
+                if (command.includes("unlock") || command.includes("open") || command.includes("kholo") || command.includes("khul")) {
+                    showToast(`✅ Heard "${command}" — Unlocking Safe...`, 3000);
+                    remoteUnlock(true);
                 } else {
-                    window.speechSynthesis.speak(new SpeechSynthesisUtterance("Command not recognized."));
-                    alert("Heard: '" + command + "'. Say 'unlock' or 'open'.");
+                    showToast(`❓ Heard "${command}" — Say "Unlock" or "Open".`, 4000);
                 }
             };
 
-            recognition.onerror = function () {
-                if (indicator) indicator.style.display = "none";
+            recognition.onerror = function (event) {
+                stopVoiceUI();
+                if (event.error === 'no-speech') {
+                    showToast("🎤 Koi awaaz nahi aayi. Dobara try kar.");
+                } else if (event.error === 'not-allowed') {
+                    showToast("❌ Browser mein Microphone permission allow kar.");
+                } else {
+                    showToast("❌ Voice error: " + event.error);
+                }
+            };
+
+            recognition.onend = function () {
+                stopVoiceUI();
             };
 
             recognition.start();
@@ -786,7 +912,7 @@ DASHBOARD_HTML = """
             const rows = document.querySelectorAll("#logTable tr");
             const csv = [];
             rows.forEach(r => {
-                if (r.style.display !== "none" && !r.querySelector("#noRecords")) {
+                if (r.style.display !== "none" && r.id !== "emptyRow") {
                     const row = [];
                     r.querySelectorAll("td, th").forEach(col => {
                         row.push('"' + col.innerText.replace(/"/g, '""').trim() + '"');
@@ -800,9 +926,25 @@ DASHBOARD_HTML = """
             link.click();
         }
 
-        setInterval(() => {
-            if (!document.getElementById("searchInput").value && activeFilter === 'ALL') location.reload();
-        }, 30000);
+        window.onload = function () {
+            try {
+                if (typeof Chart !== 'undefined') {
+                    initChart();
+                    updateChartTheme();
+                }
+            } catch (e) { console.error("Chart load failed", e); }
+
+            computeGlobalStats();
+            const initialBtn = document.querySelector(`.tab-btn[data-tab="${activeFilter}"]`) || document.querySelector('.tab-btn[data-tab="GRANTED"]');
+            setFilter(activeFilter, initialBtn);
+
+            setInterval(pollDeviceStatus, 5000);
+            setInterval(() => {
+                if (!document.getElementById("searchInput").value && !isListening) {
+                    location.reload();
+                }
+            }, 30000);
+        };
     </script>
 </body>
 </html>
@@ -852,20 +994,28 @@ def test_email():
 @app.route('/log', methods=['POST'])
 def log_access():
     try:
+        record_heartbeat(force=True)
         data = request.get_json()
         tag = data.get("rfid_tag", "Unknown")
         status = data.get("status", "Unknown")
         log_entry = {"rfid_tag": tag, "status": status, "timestamp": datetime.now()}
         collection.insert_one(log_entry)
 
+        if tag == "Web Portal" or status == "Locked":
+            settings_collection.update_one(
+                {"type": "unlock_source"},
+                {"$set": {"source": "BLYNK", "ts": datetime.now()}},
+                upsert=True
+            )
+
         if status == "Lockout":
-            alert_msg = "SECURITY: 30s Lockout Active!"
+            alert_msg = "🚨 SECURITY: 30s Lockout Active!"
         elif status == "Locked":
-            alert_msg = "Safe is now Locked"
+            alert_msg = f"🔒 Locked by {tag}"
         elif "Denied" in status:
-            alert_msg = f"Intruder: {tag} Denied!"
+            alert_msg = f"🚫 Intruder: {tag} Denied!"
         else:
-            alert_msg = f"Unlocked by {tag}"
+            alert_msg = f"✅ Unlocked by {tag}"
 
         try:
             requests.get(f"{BLYNK_URL}/update?token={BLYNK_AUTH_TOKEN}&v2={alert_msg}", timeout=5)
@@ -884,6 +1034,7 @@ def clear_otp():
 @app.route('/send_otp', methods=['POST'])
 def send_otp():
     try:
+        record_heartbeat()
         data = request.get_json()
         otp = data.get('otp', '0000')
         requests.get(f"{BLYNK_URL}/update?token={BLYNK_AUTH_TOKEN}&v1=OTP: {otp}", timeout=5)
@@ -895,12 +1046,28 @@ def send_otp():
 @app.route('/blynk_sync', methods=['GET', 'POST'])
 def blynk_sync():
     try:
+        record_heartbeat()
         if request.method == 'POST':
             state = request.get_json().get("state", "0")
+            if state == "0":
+                settings_collection.update_one(
+                    {"type": "unlock_source"},
+                    {"$set": {"source": "BLYNK", "ts": datetime.now()}},
+                    upsert=True
+                )
             requests.get(f"{BLYNK_URL}/update?token={BLYNK_AUTH_TOKEN}&v4={state}", timeout=5)
             return jsonify({"success": True})
+
         res = requests.get(f"{BLYNK_URL}/get?token={BLYNK_AUTH_TOKEN}&v4", timeout=5)
         if res.status_code == 200 and "1" in res.text:
+            src_doc = settings_collection.find_one({"type": "unlock_source"})
+            if (
+                src_doc
+                and src_doc.get("source") == "WEB"
+                and isinstance(src_doc.get("ts"), datetime)
+                and (datetime.now() - src_doc["ts"]).total_seconds() <= 30
+            ):
+                return "WEB"
             return "1"
         elif res.status_code == 200 and "0" in res.text:
             return "0"
@@ -908,9 +1075,14 @@ def blynk_sync():
     except:
         return "ERROR"
 
+@app.route('/device_status', methods=['GET'])
+def device_status():
+    return jsonify({"online": is_device_online()})
+
 @app.route('/get_pin', methods=['GET'])
 def get_pin():
     try:
+        record_heartbeat()
         doc = settings_collection.find_one({"type": "master_pin"})
         return jsonify({"pin": str(doc["pin"])}), 200
     except Exception as e:
@@ -919,6 +1091,7 @@ def get_pin():
 @app.route('/update_pin', methods=['POST'])
 def update_pin():
     try:
+        record_heartbeat()
         new_pin = request.get_json().get("new_pin")
         settings_collection.update_one({"type": "master_pin"}, {"$set": {"pin": str(new_pin)}})
         return jsonify({"message": "PIN updated"}), 200
@@ -944,10 +1117,15 @@ def index():
             "rfid_tag": log.get('rfid_tag', ''),
             "status": log.get('status', '')
         })
-    return render_template_string(DASHBOARD_HTML, logs=logs_list)
+    return render_template_string(DASHBOARD_HTML, logs=logs_list, device_online=is_device_online())
 
 @app.route('/web_unlock', methods=['POST'])
 def web_unlock():
+    settings_collection.update_one(
+        {"type": "unlock_source"},
+        {"$set": {"source": "WEB", "ts": datetime.now()}},
+        upsert=True
+    )
     requests.get(f"{BLYNK_URL}/update?token={BLYNK_AUTH_TOKEN}&v4=1", timeout=5)
     return jsonify({"success": True})
 
