@@ -66,7 +66,7 @@ DASHBOARD_HTML = """
 <head>
     <meta charset="UTF-8">
     <title>SmartSafe — Access Control Console</title>
-    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
     <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%2309090b'/%3E%3Cpath d='M32 10L14 18v14c0 12.2 7.7 23.4 18 27 10.3-3.6 18-14.8 18-27V18L32 10z' fill='none' stroke='%2322c55e' stroke-width='4' stroke-linejoin='round'/%3E%3Ccircle cx='32' cy='31' r='6' fill='none' stroke='%23fafafa' stroke-width='3.5'/%3E%3Cpath d='M32 37v6' stroke='%23fafafa' stroke-width='3.5' stroke-linecap='round'/%3E%3C/svg%3E">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -109,7 +109,7 @@ DASHBOARD_HTML = """
             --row-hover: #f8fafc;
         }
 
-        * { box-sizing: border-box; margin: 0; padding: 0; }
+        * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
 
         body {
             font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
@@ -135,15 +135,14 @@ DASHBOARD_HTML = """
             padding: 14px 24px;
             display: flex;
             align-items: center;
-            justify-content: space-between;
-            gap: 16px;
-            flex-wrap: wrap;
+            gap: 12px;
         }
 
         .brand {
             display: flex;
             align-items: center;
             gap: 12px;
+            margin-right: auto;
         }
 
         .brand-mark {
@@ -156,6 +155,7 @@ DASHBOARD_HTML = """
             display: flex;
             align-items: center;
             justify-content: center;
+            flex-shrink: 0;
             box-shadow: 0 2px 8px rgba(0,0,0,0.25);
         }
 
@@ -168,6 +168,7 @@ DASHBOARD_HTML = """
             font-size: 15.5px;
             font-weight: 700;
             letter-spacing: -0.02em;
+            line-height: 1.2;
         }
 
         .brand-sub {
@@ -175,17 +176,22 @@ DASHBOARD_HTML = """
             color: var(--text-muted);
         }
 
+        .topbar-meta {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
         .topbar-actions {
             display: flex;
             align-items: center;
             gap: 10px;
-            flex-wrap: wrap;
         }
 
         .status-pill {
             display: inline-flex;
             align-items: center;
-            gap: 8px;
+            gap: 7px;
             padding: 6px 12px;
             border-radius: 999px;
             background: var(--surface-2);
@@ -193,6 +199,7 @@ DASHBOARD_HTML = """
             font-size: 12.5px;
             font-weight: 600;
             color: var(--text);
+            white-space: nowrap;
             transition: all 0.2s ease;
         }
 
@@ -201,6 +208,7 @@ DASHBOARD_HTML = """
             height: 8px;
             border-radius: 50%;
             background: var(--danger);
+            flex-shrink: 0;
         }
 
         .status-pill.online {
@@ -250,6 +258,10 @@ DASHBOARD_HTML = """
         .btn:hover {
             background: var(--surface-2);
             border-color: var(--border-strong);
+        }
+
+        .btn:active {
+            transform: scale(0.98);
         }
 
         .btn-primary {
@@ -302,6 +314,7 @@ DASHBOARD_HTML = """
             text-transform: uppercase;
             letter-spacing: 0.04em;
             margin-bottom: 10px;
+            white-space: nowrap;
         }
 
         .kpi-value {
@@ -309,12 +322,13 @@ DASHBOARD_HTML = """
             font-weight: 600;
             letter-spacing: -0.03em;
             font-variant-numeric: tabular-nums;
+            line-height: 1.1;
         }
 
         .kpi-sub {
             font-size: 12px;
             color: var(--text-dim);
-            margin-top: 6px;
+            margin-top: 8px;
         }
 
         .kpi-value.ok { color: var(--success); }
@@ -373,7 +387,6 @@ DASHBOARD_HTML = """
             display: flex;
             align-items: center;
             gap: 10px;
-            flex-wrap: wrap;
         }
 
         .filter-tabs {
@@ -488,7 +501,7 @@ DASHBOARD_HTML = """
         .badge {
             display: inline-flex;
             align-items: center;
-            gap: 6px;
+            gap: 5px;
             padding: 4px 10px;
             border-radius: 999px;
             font-size: 12px;
@@ -526,13 +539,262 @@ DASHBOARD_HTML = """
 
         @media (max-width: 860px) {
             .overview-grid { grid-template-columns: 1fr; }
-            .kpi-grid { grid-template-columns: repeat(3, 1fr); }
         }
 
-        @media (max-width: 600px) {
-            .kpi-grid { grid-template-columns: 1fr; }
-            .toolbar-right, .search-wrap { width: 100%; }
-            .topbar-inner, .main { padding-left: 16px; padding-right: 16px; }
+        /* ==========================================
+           MOBILE-FIRST APP EXPERIENCE (<= 640px)
+        ========================================== */
+        @media (max-width: 640px) {
+            .topbar-inner {
+                padding: 12px 14px;
+                flex-wrap: wrap;
+                gap: 10px;
+            }
+
+            .brand {
+                gap: 9px;
+            }
+
+            .brand-mark {
+                width: 34px;
+                height: 34px;
+                border-radius: 9px;
+            }
+
+            .brand-title {
+                font-size: 14.5px;
+            }
+
+            .brand-sub {
+                display: none;
+            }
+
+            .topbar-meta {
+                gap: 6px;
+            }
+
+            .status-pill {
+                padding: 5px 10px;
+                font-size: 11.5px;
+            }
+
+            #themeBtn {
+                padding: 6px 10px;
+                font-size: 12px;
+            }
+
+            .topbar-actions {
+                width: 100%;
+                display: grid;
+                grid-template-columns: 1fr 1fr;
+                gap: 8px;
+            }
+
+            .topbar-actions .btn {
+                width: 100%;
+                padding: 10px 10px;
+                font-size: 13px;
+                border-radius: 9px;
+            }
+
+            .main {
+                padding: 14px 14px 40px;
+            }
+
+            .overview-grid {
+                gap: 10px;
+                margin-bottom: 14px;
+            }
+
+            /* 3 compact KPI cards in one horizontal row */
+            .kpi-grid {
+                grid-template-columns: repeat(3, 1fr);
+                gap: 8px;
+            }
+
+            .kpi-grid .card {
+                padding: 12px 10px;
+                border-radius: 10px;
+                text-align: center;
+            }
+
+            .kpi-label {
+                font-size: 10.5px;
+                margin-bottom: 6px;
+                letter-spacing: 0.02em;
+            }
+
+            .kpi-value {
+                font-size: 24px;
+            }
+
+            .kpi-sub {
+                display: none;
+            }
+
+            .chart-card {
+                padding: 12px 14px;
+                border-radius: 10px;
+            }
+
+            .chart-wrap {
+                height: 82px;
+            }
+
+            /* Convert panel + table into sleek native cards */
+            .panel {
+                background: transparent;
+                border: none;
+                border-radius: 0;
+                overflow: visible;
+            }
+
+            .panel-header {
+                background: var(--surface);
+                border: 1px solid var(--border);
+                border-radius: 12px;
+                padding: 14px;
+                gap: 12px;
+                margin-bottom: 10px;
+            }
+
+            .panel-title-group h2 {
+                font-size: 14.5px;
+            }
+
+            .panel-title-group p {
+                font-size: 11.5px;
+            }
+
+            .toolbar {
+                gap: 10px;
+            }
+
+            .filter-tabs {
+                width: 100%;
+                display: grid;
+                grid-template-columns: repeat(4, 1fr);
+                padding: 3px;
+            }
+
+            .tab-btn {
+                padding: 7px 4px;
+                font-size: 11.5px;
+                text-align: center;
+            }
+
+            .toolbar-right {
+                width: 100%;
+                display: flex;
+                flex-wrap: nowrap;
+                gap: 8px;
+            }
+
+            .search-wrap {
+                flex: 1;
+                width: auto;
+                min-width: 0;
+            }
+
+            .search-input {
+                font-size: 14px;
+                padding: 8px 11px;
+            }
+
+            .export-btn {
+                padding: 8px 11px;
+                font-size: 12px;
+                flex-shrink: 0;
+            }
+
+            /* Zero horizontal scroll: Card-style rows */
+            .table-scroll {
+                overflow-x: visible;
+            }
+
+            #logTable, #logTable tbody {
+                display: block;
+                width: 100%;
+            }
+
+            #logTable thead {
+                display: none;
+            }
+
+            #logTable tbody tr[data-category] {
+                display: grid;
+                grid-template-columns: minmax(0, 1fr) auto;
+                grid-template-areas:
+                    "actor status"
+                    "time method";
+                align-items: center;
+                gap: 8px 10px;
+                background: var(--surface);
+                border: 1px solid var(--border);
+                border-radius: 12px;
+                padding: 13px 14px;
+                margin-bottom: 8px;
+            }
+
+            #logTable tbody tr[data-category] td {
+                display: block;
+                padding: 0;
+                border: none;
+            }
+
+            #logTable tbody tr[data-category] td:nth-child(1) {
+                grid-area: time;
+                font-size: 11.5px;
+                color: var(--text-dim);
+            }
+
+            #logTable tbody tr[data-category] td:nth-child(2) {
+                grid-area: actor;
+                font-size: 14px;
+                font-weight: 600;
+                overflow: hidden;
+                text-overflow: ellipsis;
+            }
+
+            #logTable tbody tr[data-category] td:nth-child(3) {
+                grid-area: method;
+                justify-self: end;
+            }
+
+            #logTable tbody tr[data-category] td:nth-child(4) {
+                grid-area: status;
+                justify-self: end;
+            }
+
+            .actor-tag {
+                font-size: 11px;
+                padding: 2px 7px;
+            }
+
+            .badge {
+                font-size: 11px;
+                padding: 3px 8px;
+            }
+
+            #logTable tbody tr#emptyRow {
+                display: block;
+                background: var(--surface);
+                border: 1px solid var(--border);
+                border-radius: 12px;
+            }
+
+            #logTable tbody tr#emptyRow td {
+                display: block;
+                border: none;
+            }
+
+            #toast {
+                left: 14px;
+                right: 14px;
+                bottom: 16px;
+                max-width: none;
+                text-align: center;
+            }
         }
     </style>
 </head>
@@ -541,7 +803,7 @@ DASHBOARD_HTML = """
         <div class="topbar-inner">
             <div class="brand">
                 <div class="brand-mark">
-                    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                         <path d="M12 2L4 5.5v6.5c0 5.3 3.4 10.1 8 11.8 4.6-1.7 8-6.5 8-11.8V5.5L12 2z"/>
                         <circle cx="12" cy="11.5" r="2.5" stroke="#fafafa"/>
                         <path d="M12 14v2.5" stroke="#fafafa"/>
@@ -553,14 +815,17 @@ DASHBOARD_HTML = """
                 </div>
             </div>
 
-            <div class="topbar-actions">
+            <div class="topbar-meta">
                 <div id="deviceStatusPill" class="status-pill {{ 'online' if device_online else 'offline' }}">
                     <span class="status-dot"></span>
                     <span id="deviceStatusText">{{ 'Safe Online' if device_online else 'Safe Offline' }}</span>
                 </div>
+                <button id="themeBtn" class="btn" onclick="toggleTheme()" title="Toggle Theme">☀️ Light</button>
+            </div>
+
+            <div class="topbar-actions">
                 <button id="voiceBtn" class="btn" onclick="toggleVoiceCommand()" title="Say 'Unlock' or 'Open'">🎤 Voice AI</button>
                 <button class="btn btn-primary" onclick="remoteUnlock(false)">🔓 Remote Unlock</button>
-                <button id="themeBtn" class="btn" onclick="toggleTheme()" title="Toggle Theme">☀️ Light</button>
             </div>
         </div>
     </header>
@@ -569,17 +834,17 @@ DASHBOARD_HTML = """
         <section class="overview-grid">
             <div class="kpi-grid">
                 <div class="card">
-                    <div class="kpi-label">📊 Total Events</div>
+                    <div class="kpi-label">📊 Total</div>
                     <div class="kpi-value" id="totalLogs">0</div>
                     <div class="kpi-sub">Latest 100 audit records</div>
                 </div>
                 <div class="card">
-                    <div class="kpi-label">✅ Access Granted</div>
+                    <div class="kpi-label">✅ Granted</div>
                     <div class="kpi-value ok" id="totalGranted">0</div>
                     <div class="kpi-sub">Verified unlocks</div>
                 </div>
                 <div class="card">
-                    <div class="kpi-label">🚨 Breach Alerts</div>
+                    <div class="kpi-label">🚨 Alerts</div>
                     <div class="kpi-value err" id="totalDenied">0</div>
                     <div class="kpi-sub">Denied &amp; lockout events</div>
                 </div>
@@ -612,7 +877,7 @@ DASHBOARD_HTML = """
                         <div class="search-wrap">
                             <input type="text" id="searchInput" class="search-input" placeholder="🔍 Search user, date, method..." onkeyup="filterTable()">
                         </div>
-                        <button class="btn" onclick="exportCSV()">📥 Export CSV</button>
+                        <button class="btn export-btn" onclick="exportCSV()">📥 CSV</button>
                     </div>
                 </div>
             </div>
@@ -697,11 +962,19 @@ DASHBOARD_HTML = """
             }
         }
 
+        function updateThemeBtnLabel() {
+            const isLight = document.body.classList.contains('light-mode');
+            const isMobile = window.innerWidth <= 640;
+            document.getElementById('themeBtn').innerText = isLight
+                ? (isMobile ? '🌙' : '🌙 Dark')
+                : (isMobile ? '☀️' : '☀️ Light');
+        }
+
         function toggleTheme() {
             document.body.classList.toggle('light-mode');
             const isLight = document.body.classList.contains('light-mode');
-            document.getElementById('themeBtn').innerText = isLight ? '🌙 Dark' : '☀️ Light';
             localStorage.setItem('theme', isLight ? 'light' : 'dark');
+            updateThemeBtnLabel();
             updateChartTheme();
         }
 
@@ -712,7 +985,9 @@ DASHBOARD_HTML = """
             }
         }
 
-        if (localStorage.getItem('theme') === 'light') toggleTheme();
+        if (localStorage.getItem('theme') === 'light') document.body.classList.add('light-mode');
+        updateThemeBtnLabel();
+        window.addEventListener('resize', updateThemeBtnLabel);
 
         function computeGlobalStats() {
             const rows = document.querySelectorAll("#logTable tbody tr[data-category]");
